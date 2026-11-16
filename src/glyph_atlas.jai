@@ -23,10 +23,10 @@ Glyph_Metric :: struct {
 
 glyph_atlas_init :: (using atlas: *Glyph_Atlas) {
     err := FT_Init_FreeType(*ft);
-    ft_assert(err, "FT_Init_FreeType: %");
+    assert(err, "FT_Init_FreeType: %");
 
     err = FT_New_Memory_Face(ft, FONT_DATA.data, FONT_DATA.count, 0, *ft_face);
-    ft_assert(err, "FT_New_Memory_Face: %");
+    assert(err, "FT_New_Memory_Face: %");
 
     FT_Set_Char_Size(ft_face, FONT_SIZE * 64, FONT_SIZE * 64, 0, 0);
     FT_Select_Charmap(ft_face, .UNICODE);
@@ -50,13 +50,13 @@ glyph_atlas_init :: (using atlas: *Glyph_Atlas) {
 
     glyph_index: FT_UInt;
     // @Bad For now, we are loading all of them in the beginning.
-    // This is not good (increases startup times and useless glyphs take space in the atlas)
+    // This is not good (increases startup time and useless glyphs take space in the atlas)
     // Loading glyphs lazily would be a better strategy and would allow us to support Nerd Fonts etc.
     assert(MAX_GLYPHS > ft_face.num_glyphs, "Selected font is too large (% < %), increase MAX_GLYPHS or choose another font.", MAX_GLYPHS, ft_face.num_glyphs);
     for 0..ft_face.num_glyphs-1 {
         defer glyph_index += 1;
         err = FT_Load_Glyph(ft_face, glyph_index, FT_LOAD_RENDER);
-        ft_assert(err, "FT_Load_Glyph: %");
+        assert(err, "FT_Load_Glyph: %");
 
         g := ft_face.glyph;
         rects[glyph_index] = get_glyph_rectangle(g, glyph_index);
@@ -113,11 +113,12 @@ glyph_atlas_init :: (using atlas: *Glyph_Atlas) {
 }
 
 prepare_text :: (using atlas: *Glyph_Atlas, text: string) -> width: float, height: float {
+    if !text then return 0, 0;
     cursor: Vector2;
     hb.buffer_reset(hb_buffer);
     hb.buffer_add_utf8(hb_buffer, text.data, xx text.count, 0, -1);
     hb.buffer_guess_segment_properties(hb_buffer);
-    hb.shape(hb_font, hb_buffer, null, 0);
+    hb.shape(hb_font, hb_buffer, null, 0); // This is the problem most likely.
 
     glyph_count: u32;
     glyph_infos     := hb.buffer_get_glyph_infos(atlas.hb_buffer, *glyph_count);
@@ -169,15 +170,15 @@ get_glyph_rectangle :: (g: FT_GlyphSlot, glyph_index: FT_UInt) -> glyph_rect: st
     return glyph_rect;
 }
 
-ft_assert :: (err: FT_Error, text: string) {
+assert :: (err: FT_Error, text: string) {
     error := cast(FT_Err, err);
     assert(error == .Ok, text, error);
 }
 
 FONT_DATA :: #run embed("fonts/JetBrainsMono-Regular.ttf");
 
-FONT_SIZE  :: 16;
+FONT_SIZE  :: 21;
 MAX_GLYPHS :: 2048;
-ATLAS_WIDTH, ATLAS_HEIGHT :: 512, 512;
+ATLAS_WIDTH, ATLAS_HEIGHT :: 1024, 512;
 NUM_NODES :: ATLAS_WIDTH;
 #assert NUM_NODES >= ATLAS_WIDTH "NUM_NODES must be >= ATLAS_WIDTH for optimal packing.";
