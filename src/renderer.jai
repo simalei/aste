@@ -114,7 +114,9 @@ push_textured_rectangle :: (using r: *Renderer, rect: Rectangle, uv_rect: Rectan
     push_quad(r, v0, v1, v2, v3);
 }
 
-push_text :: (using r: *Renderer, origin: Vector2, text: string, tint: [3]float = .[ 1.0, 1.0, 1.0 ]) {
+push_text :: (using r: *Renderer, origin: Vector2, text: string, tint: [3]float = .[ 1.0, 1.0, 1.0 ]) -> width: float {
+    if !text then return 0;
+    assert(text.count != 0);
     cursor := origin;
     glyph_count: u32;
     if text != atlas.prepared.text {
@@ -156,6 +158,7 @@ push_text :: (using r: *Renderer, origin: Vector2, text: string, tint: [3]float 
         cursor.x += glyph_position.x_advance >> 6;
         cursor.y += glyph_position.y_advance >> 6;
     }
+    return cursor.x;
 }
 
 renderer_flush :: (using r: *Renderer) {
@@ -172,8 +175,8 @@ renderer_flush :: (using r: *Renderer) {
     glBindTexture(GL_TEXTURE_2D, atlas.texture);
     defer glBindTexture(GL_TEXTURE_2D, 0);
 
-    glBufferSubData(GL_ARRAY_BUFFER, 0, size_of(Triangle) * triangles.count, triangles.data);
-    glDrawArrays(GL_TRIANGLES, 0, xx (3 * triangles.count));
+    glBufferSubData(GL_ARRAY_BUFFER, 0, size_of(Triangle) * triangle_count, triangles.data);
+    glDrawArrays(GL_TRIANGLES, 0, xx (3 * triangle_count));
 
     triangle_count = 0;
 }
